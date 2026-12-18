@@ -7,7 +7,13 @@ export async function POST(req: Request) {
     await new Promise((r) => setTimeout(r, 800)); // замедляем перебор паролей
     return NextResponse.json({ error: "Неверный пароль" }, { status: 401 });
   }
+  let token: string;
+  try {
+    token = await passToken();
+  } catch {
+    return NextResponse.json({ error: "Сайт не настроен" }, { status: 503 });
+  }
   const res = NextResponse.json({ ok: true });
-  res.cookies.set(COOKIE, await passToken(), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 60 * 60 * 24 * 180, path: "/" });
+  res.cookies.set(COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 60 * 60 * 24 * 180, path: "/" });
   return res;
 }

@@ -7,23 +7,31 @@ const HISTORY_KEY = "rap-history";
 
 function Copy({ label, text }: { label: string; text: string }) {
   const [done, setDone] = useState(false);
+  const [failed, setFailed] = useState(false);
   const copy = async () => {
+    let ok = true;
     try {
       await navigator.clipboard.writeText(text);
     } catch {
       const t = document.createElement("textarea");
       t.value = text;
+      t.setAttribute("readonly", "");
+      t.style.position = "fixed";
+      t.style.top = "0";
+      t.style.opacity = "0";
       document.body.appendChild(t);
       t.select();
-      document.execCommand("copy");
+      t.setSelectionRange(0, text.length);
+      ok = document.execCommand("copy");
       t.remove();
     }
-    setDone(true);
-    setTimeout(() => setDone(false), 1500);
+    setDone(ok);
+    setFailed(!ok);
+    setTimeout(() => { setDone(false); setFailed(false); }, 1800);
   };
   return (
     <button className="btn small" onClick={copy}>
-      {done ? "Скопировано ✓" : label}
+      {done ? "Скопировано ✓" : failed ? "Выделите вручную" : label}
     </button>
   );
 }
@@ -39,7 +47,8 @@ export default function Page() {
 
   useEffect(() => {
     try {
-      setHistory(JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"));
+      const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+      setHistory(Array.isArray(saved) ? saved.filter((x) => x && x.title && x.lyrics) : []);
     } catch {}
   }, []);
 
@@ -62,7 +71,9 @@ export default function Page() {
         setBattle(d.battle);
         const next = [d.battle, ...history].slice(0, 15);
         setHistory(next);
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+        try {
+          localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+        } catch {}
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else setError(d.refused || d.error || "Не получилось, попробуйте ещё раз");
     } catch {
@@ -148,6 +159,8 @@ export default function Page() {
                 setBattle(h);
                 setA(h.a);
                 setB(h.b);
+                setHint(h.hint ?? "");
+                setError("");
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
             >

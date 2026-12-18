@@ -13,7 +13,7 @@ export const BattleSchema = z.object({
 });
 export type BattleRaw = z.infer<typeof BattleSchema>;
 
-export type Battle = { title: string; a: string; b: string; style: string; lyrics: string };
+export type Battle = { title: string; a: string; b: string; style: string; lyrics: string; hint?: string };
 
 // Suno в режиме Custom: стиль до 200 символов, текст до 3000.
 export const STYLE_MAX = 200;
