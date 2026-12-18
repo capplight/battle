@@ -19,17 +19,41 @@ export type Battle = { title: string; a: string; b: string; style: string; lyric
 export const STYLE_MAX = 200;
 export const LYRICS_MAX = 3000;
 
+// Имена и голоса попадают в пометки Suno вида [Verse 1: Имя, голос]: «]» или перенос строки сломали бы пометку.
+const tagSafe = (s: string) => s.replace(/[\[\]\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+const oneLine = (s: string) => s.replace(/[\r\n]+/g, " ").trim();
+
 export function toSuno(raw: BattleRaw, a: string, b: string): Battle {
-  const name = (s: "A" | "B") => (s === "A" ? a : b);
-  const voice = (s: "A" | "B") => (s === "A" ? raw.voiceA : raw.voiceB);
-  const parts = [`[Intro]\n${raw.intro}`];
-  raw.verses.forEach((v, i) => {
-    parts.push(`[Verse ${i + 1}: ${name(v.side)}, ${voice(v.side)}]\n${v.lines.join("\n")}`);
-  });
-  parts.push(`[Outro]\n${raw.outro}`);
-  let lyrics = parts.join("\n\n");
-  if (lyrics.length > LYRICS_MAX) lyrics = lyrics.slice(0, lyrics.lastIndexOf("\n", LYRICS_MAX));
-  return { title: raw.title, a, b, style: raw.style.slice(0, STYLE_MAX), lyrics };
+  const name = (s: "A" | "B") => tagSafe(s === "A" ? a : b);
+  const voice = (s: "A" | "B") => tagSafe(s === "A" ? raw.voiceA : raw.voiceB);
+  const verses = raw.verses
+    .map((v) => ({ side: v.side, lines: v.lines.map(oneLine).filter(Boolean) }))
+    .filter((v) => v.lines.length > 0);
+  const head = `[Intro]\n${oneLine(raw.intro)}`;
+  const tail = `[Outro]\n${raw.outro.split(/\r?\n/).map(oneLine).filter(Boolean).join("\n")}`;
+  const block = (v: (typeof verses)[number], i: number) => {
+    const tag = voice(v.side) ? `${name(v.side)}, ${voice(v.side)}` : name(v.side);
+    return `[Verse ${i + 1}: ${tag}]\n${v.lines.join("\n")}`;
+  };
+  const build = () => [head, ...verses.map(block), tail].join("\n\n");
+  // Лимит Suno: убираем строки с конца последнего куплета, вступление и концовку не трогаем.
+  let lyrics = build();
+  while (lyrics.length > LYRICS_MAX && verses.length) {
+    const last = verses[verses.length - 1];
+    last.lines.pop();
+    if (!last.lines.length) verses.pop();
+    lyrics = build();
+  }
+  if (lyrics.length > LYRICS_MAX) lyrics = lyrics.slice(0, LYRICS_MAX);
+  let style = oneLine(raw.style);
+  if (style.length > STYLE_MAX) style = style.slice(0, style.lastIndexOf(",", STYLE_MAX) > 0 ? style.lastIndexOf(",", STYLE_MAX) : STYLE_MAX);
+  return { title: oneLine(raw.title), a, b, style, lyrics };
+}
+
+// Куплеты должны идти по очереди A, B, A, B — иначе в Suno один голос споёт два куплета подряд.
+export function isAlternating(raw: BattleRaw): boolean {
+  const v = raw.verses.filter((x) => x.lines.some((l) => l.trim()));
+  return v.length >= 2 && v.every((x, i) => x.side === (i % 2 === 0 ? "A" : "B"));
 }
 
 export const SYSTEM = `Ты автор текстов для рэп-баттлов уровня лучших русскоязычных баттл-МС. Пользователь называет двух соперников (A и B): города, еду, животных, гаджеты, привычки — что угодно. Ты пишешь баттл на русском, который потом поёт нейросеть Suno. Видео для Instagram, зрители — взрослые и подростки в Казахстане. Цель: смешно, хлёстко и чтобы качало на бите.
