@@ -122,7 +122,7 @@ export default function Page() {
 
           <div className="row">
             <button className="btn" onClick={write} disabled={busy}>
-              {busy ? "Пишу…" : "Другой вариант"}
+              {busy ? "Пишу, 1–2 минуты…" : "Другой вариант"}
             </button>
             <button className="btn ghost" onClick={() => setBattle(null)} disabled={busy}>
               Новый баттл
@@ -143,7 +143,7 @@ export default function Page() {
           />
           {error && <div className="err">{error}</div>}
           <button className="btn big" onClick={write} disabled={busy || !a.trim() || !b.trim()}>
-            {busy ? "Пишу баттл…" : "Написать баттл"}
+            {busy ? "Пишу баттл, это 1–2 минуты…" : "Написать баттл"}
           </button>
         </section>
       )}
